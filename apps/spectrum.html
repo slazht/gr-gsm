@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>GSM Spectrum (from IQ)</title>
+  <style>
+    body { margin: 0; background: #000; overflow: hidden; }
+    canvas { display: block; }
+    #info { position: absolute; top: 10px; left: 10px; color: white; font-family: monospace; }
+  </style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div id="info">Connecting...</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const info = document.getElementById('info');
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// Koneksi ke WebSocket
+const ws = new WebSocket(`ws://${window.location.hostname}:8765`);
+ws.binaryType = 'arraybuffer';
+
+let fps = 0, lastTime = Date.now();
+
+ws.onmessage = function(event) {
+  const data = new Float32Array(event.data); // normalized [0.0 - 1.0]
+  const w = canvas.width;
+  const h = canvas.height;
+  const bins = data.length;
+  const binWidth = w / bins;
+
+  // Hitung FPS
+  fps++;
+  if (Date.now() - lastTime > 1000) {
+    info.textContent = `Spectrum: ${bins} bins | FPS: ${fps}`;
+    fps = 0;
+    lastTime = Date.now();
+  }
+
+  // Gambar spektrum
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#0f0';
+
+  for (let i = 0; i < bins; i++) {
+    const height = data[i] * h;
+    ctx.fillRect(i * binWidth, h - height, binWidth - 1, height);
+  }
+};
+
+ws.onopen = () => info.textContent = "Connected to spectrum server";
+ws.onerror = (e) => info.textContent = "WebSocket error!";
+ws.onclose = () => info.textContent = "Disconnected";
+</script>
+</body>
+</html>
